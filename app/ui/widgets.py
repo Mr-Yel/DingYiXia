@@ -1,23 +1,11 @@
 """可复用的小控件与辅助函数。"""
 from __future__ import annotations
 
-from decimal import Decimal
-
 from PySide6.QtCore import QObject, QPoint, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QScrollArea, QVBoxLayout, QWidget
 
-from theme import INK, MUTED, FitText, columns, lbl
-
-
-def raw(value: Decimal | None) -> str:
-    """数字转无多余零的字符串（对应原版 Raw）。"""
-    if value is None:
-        return ""
-    text = format(value, "f")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return text or "0"
+from .theme import INK, MUTED, FitText, col, columns, lbl
 
 
 class Tap(QFrame):
@@ -126,7 +114,6 @@ def input_row(label: str, widget: QWidget) -> QWidget:
 
 
 def stat(label: str, value_widget: QWidget) -> QWidget:
-    from theme import col
     return col(4, lbl(label, 12, MUTED), value_widget)
 
 
@@ -136,7 +123,6 @@ def stat_text(label: str, value: str, size: float = 17) -> QWidget:
 
 def scroll_rows(rows: list[QWidget], max_height: float = 240, row_height: float = 32) -> QWidget:
     """纵向滚动列表（白底行），高度随行数增长，最多 max_height。"""
-    from PySide6.QtWidgets import QScrollArea
     inner = QWidget()
     lay = QVBoxLayout(inner)
     lay.setContentsMargins(0, 0, 0, 0)
@@ -161,8 +147,3 @@ def scroll_rows(rows: list[QWidget], max_height: float = 240, row_height: float 
     area.setFixedHeight(int(min(len(rows) * row_height, max_height)))
     return area
 
-
-def hline_row(left: QWidget, right: QWidget) -> QWidget:
-    """左右两端对齐。"""
-    from theme import pair
-    return pair(left, right)

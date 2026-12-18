@@ -5,20 +5,20 @@ import threading
 from datetime import timedelta
 from decimal import Decimal
 
-from PySide6.QtCore import QDate, Qt, QTimer
+from PySide6.QtCore import QDate, QTimer
 from PySide6.QtWidgets import (
-    QDateEdit, QLabel, QMenu, QMessageBox, QSizePolicy, QWidget,
+    QDateEdit, QLabel, QMenu, QMessageBox, QWidget,
 )
 
-import core
-import icons
-import quotes
-from core import Problem, Security, now_cn, show
-from theme import (
+import app.core as core
+from app.core import Problem, Security, now_cn, raw, show
+from app.data import quotes
+from app.ui import icons
+from app.ui.theme import (
     INK, MUTED, PAPER, RED, SOFT, Box, Divider, FitText, button, check, col,
     columns, field, field_qss, font, lbl, pair, row,
 )
-from widgets import input_row, raw, record_line, scroll_rows, stat, stat_text, tap
+from app.ui.widgets import input_row, record_line, scroll_rows, stat, stat_text, tap
 
 
 def note(text: str, width: float, color: str = MUTED, px: float = 12) -> QLabel:
@@ -230,6 +230,7 @@ class PageMixin:
             return
         s = Security.parse(ident)
         pos, _fees = app.position(ident)
+        pos_error = app.position_error(ident)
         lots = pos.lots
         body_w = 400
 
@@ -271,6 +272,8 @@ class PageMixin:
             button("＋ 新增买入", lambda: self.show_purchase(None), primary=True),
         )
 
+        warning = (note("持仓记录无法解析，已忽略：" + pos_error, body_w, RED)
+                   if pos_error else None)
         if lots:
             order = sorted(range(len(lots)), key=lambda i: (lots[i].date, i), reverse=True)
             rows: list[QWidget] = []
@@ -286,11 +289,11 @@ class PageMixin:
             header_line = record_line("买入日期", "成交价", "份额" if s.fund else "股数", "成交金额", MUTED)
             table = Box("#FFFFFF", 8, pad=(7, 7, 7, 7))
             table.body().addWidget(col(2, header_line, scroll_rows(rows)))
-            content = col(15, head, summary, actions, table)
+            content = col(15, head, warning, summary, actions, table)
         else:
             empty = Box("#FFFFFF", 10, pad=(18, 18, 18, 18))
             empty.body().addWidget(note("暂无持仓", 364))
-            content = col(15, head, summary, actions, empty)
+            content = col(15, head, warning, summary, actions, empty)
 
         content.setFixedWidth(int(body_w))
         card = Box(PAPER, 18, pad=(19, 19, 19, 19))

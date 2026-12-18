@@ -32,7 +32,7 @@ def main() -> int:
     server = QLocalServer()
     server.listen(SERVER_NAME)
 
-    from app import PeekApp
+    from app.controller import PeekApp
     try:
         controller = PeekApp(app)
     except ValueError as exc:

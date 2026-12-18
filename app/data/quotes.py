@@ -5,7 +5,7 @@ import urllib.request
 from datetime import datetime
 from decimal import Decimal
 
-from core import Quote, Security, expecting, number
+from app.core import Quote, Security, number
 
 
 class QuoteError(Exception):
@@ -107,12 +107,7 @@ def fetch_quote(s: Security, timeout: float = 4.0) -> Quote:
 
 
 def usable(quote: Quote, prev: Quote | None, now: datetime) -> bool:
-    """时间单调不回退；盘中要求 15 秒内；拒绝未来时间。"""
+    """同一标的行情时间单调不回退，并且报价本身可用。"""
     if prev is not None and prev.security == quote.security and quote.time < prev.time:
         return False
-    age = (now - quote.time).total_seconds()
-    if age < -3:
-        return False
-    if expecting(now) and age > 15:
-        return False
-    return True
+    return quote.usable(now)

@@ -1,60 +1,16 @@
-"""行情时段、费用、持仓与提醒的纯计算逻辑（不依赖 Qt / 网络）。"""
+"""数值、证券、费用、持仓与行情的数据模型（不依赖 Qt / 网络）。"""
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
-CN_TZ = timezone(timedelta(hours=8))
+from .market import day_int, expecting, session, trading_date
 
 
 class Problem(Exception):
     """给用户看的校验错误。"""
-
-
-def now_cn() -> datetime:
-    """上海墙钟时间（naive）。不依赖 tzdata。"""
-    return datetime.now(timezone.utc).astimezone(CN_TZ).replace(tzinfo=None)
-
-
-def day_int(dt: datetime) -> int:
-    return dt.year * 10000 + dt.month * 100 + dt.day
-
-
-def hms(dt: datetime) -> int:
-    return dt.hour * 10000 + dt.minute * 100 + dt.second
-
-
-# 2026 年法定休市日（月*100+日）；其他年份仅按周末判断。
-HOLIDAYS_2026 = {
-    md
-    for lo, hi in [
-        (101, 103), (215, 223), (404, 406), (501, 505),
-        (619, 621), (925, 927), (1001, 1007),
-    ]
-    for md in range(lo, hi + 1)
-}
-
-
-def trading_date(dt: datetime) -> bool:
-    if dt.weekday() >= 5:
-        return False
-    if dt.year == 2026:
-        return dt.month * 100 + dt.day not in HOLIDAYS_2026
-    return True
-
-
-def session(dt: datetime) -> bool:
-    """连续竞价时段。"""
-    t = hms(dt)
-    return 93000 <= t < 113000 or 130000 <= t < 145700
-
-
-def expecting(dt: datetime) -> bool:
-    """允许要求“新鲜报价”的时段（含集合竞价与收盘后缓冲）。"""
-    t = hms(dt)
-    return trading_date(dt) and (93000 <= t < 113010 or 130000 <= t < 150010)
 
 
 _NUM_RE = re.compile(r"^[0-9]+([.][0-9]{1,8})?$")
@@ -75,6 +31,16 @@ def show(n: Decimal, digits: int = 2, signed: bool = False) -> str:
     q = n.quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP)
     text = f"{q:,.{digits}f}"
     return ("+" if signed and n > 0 else "") + text
+
+
+def raw(value: Decimal | None) -> str:
+    """数字转无多余零的字符串（对应原版 Raw）。"""
+    if value is None:
+        return ""
+    text = format(value, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
 
 
 @dataclass(frozen=True)
@@ -100,10 +66,10 @@ class Security:
         return "份" if self.fund else "股"
 
     @classmethod
-    def parse(cls, raw: object) -> "Security | None":
-        if not isinstance(raw, str):
+    def parse(cls, raw_text: object) -> "Security | None":
+        if not isinstance(raw_text, str):
             return None
-        s = raw.strip().upper()
+        s = raw_text.strip().upper()
         code = "".join(ch for ch in s if ch.isascii() and ch.isdigit())
         if len(code) != 6:
             return None
@@ -112,7 +78,7 @@ class Security:
             ex, fund = "SH", False
         elif p3 in {"000", "001", "002", "003", "300", "301", "302"}:
             ex, fund = "SZ", False
-        elif p3 == "920":
+        elif p3 == "920" or p2 in {"43", "83", "87"}:
             ex, fund = "BJ", False
         elif p3 == "159":
             ex, fund = "SZ", True
@@ -357,68 +323,3 @@ class Position:
         profit = gross - fees.charge(gross, selling=True) - cost
         percent = profit * 100 / cost if cost > 0 else None
         return Estimate(available, locked, profit, percent, book is not None)
-
-
-def status_text(quote: Quote | None, failed: bool, now: datetime) -> str:
-    if failed:
-        return "连接异常"
-    if quote is None:
-        return "连接中"
-    if expecting(now) and not quote.usable(now):
-        return "行情过期"
-    if day_int(quote.time) != day_int(now):
-        return "历史报价"
-    if quote.live(now):
-        return "交易中"
-    t = hms(now)
-    if 113000 <= t < 130000:
-        return "午休"
-    if 145700 <= t < 150000:
-        return "收盘竞价"
-    return "已收盘" if t >= 150000 else "非连续交易"
-
-
-@dataclass
-class AlertRule:
-    high: Decimal | None = None
-    low: Decimal | None = None
-
-    @property
-    def active(self) -> bool:
-        return self.high is not None or self.low is not None
-
-    @classmethod
-    def parse(cls, high_raw: str, low_raw: str, security: Security) -> "AlertRule":
-        def price(raw: str) -> Decimal | None:
-            text = raw.strip()
-            if not text:
-                return None
-            p = number(text)
-            frac = text.split(".")[1] if "." in text else ""
-            if p is None or p <= 0 or p >= Decimal(1000000) or len(frac) > security.digits:
-                raise Problem(f"请输入正数，最多保留 {security.digits} 位小数。")
-            return p
-
-        rule = cls(price(high_raw), price(low_raw))
-        if rule.high is not None and rule.low is not None and rule.low >= rule.high:
-            raise Problem("下限必须低于上限。")
-        return rule
-
-    def check(self, quote: Quote, security: Security, now: datetime) -> str | None:
-        """命中则消耗该侧阈值并返回提示文案。"""
-        age = (now - quote.time).total_seconds()
-        if (
-            not self.active or quote.security != security
-            or day_int(quote.time) != day_int(now) or not trading_date(now)
-            or age < -3 or age > 15 or not expecting(now) or not expecting(quote.time)
-        ):
-            return None
-        if self.high is not None and quote.last >= self.high:
-            hit = self.high
-            self.high = None
-            return f"达到上限 {show(hit, security.digits)}"
-        if self.low is not None and quote.last <= self.low:
-            hit = self.low
-            self.low = None
-            return f"达到下限 {show(hit, security.digits)}"
-        return None

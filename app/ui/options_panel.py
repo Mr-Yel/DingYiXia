@@ -10,14 +10,14 @@ from PySide6.QtWidgets import (
     QSlider, QVBoxLayout, QWidget,
 )
 
-import store
-from core import AlertRule, Problem, Security, now_cn
-from pages import note
-from theme import (
+from app.core import AlertRule, Problem, Security, now_cn
+from app.data import store
+from app.ui.pages import note
+from app.ui.theme import (
     BLUE, INK, MUTED, PAPER, RED, TAB_BG, Box, Divider, button, check,
     col, columns, field, font, lbl, pair, row,
 )
-from widgets import Tap, input_row, scroll_rows, tap
+from app.ui.widgets import Tap, input_row, scroll_rows, tap
 
 PAPER_W = 310
 

@@ -61,33 +61,49 @@
 - `%LOCALAPPDATA%\PeekPy\settings.json`（原子写入：先写临时文件再替换）
 - 备份为明文 JSON（`{format:1, holdings:{...}}`），与原版互通，请勿分享
 
-## 文件结构
+## 项目结构
 
-| 文件 | 职责 |
-| --- | --- |
-| `main.py` | 入口：单实例（本地套接字唤起已有窗口）、应用初始化 |
-| `app.py` | 控制器：状态、轮询调度、到价提醒、托盘、热键、开机自启、设置面板管理 |
-| `card.py` | 浮窗主卡片：Watch 页渲染、拖动/单击/双击/右键交互、页面切换 |
-| `pages.py` | 卡片内页面：搜索/欢迎、持仓、买入表单、费率表单 |
-| `options_panel.py` | 设置面板：外观 / 到价提醒 / 通用三页 |
-| `core.py` | 纯逻辑：代码识别、交易时段与节假日、费用、持仓、T+1、盈亏估算、提醒判定 |
-| `quotes.py` | 腾讯行情接口抓取与解析、严格校验 |
-| `store.py` | 配置读写（含旧版配置迁移）、备份导入导出 |
-| `theme.py` / `widgets.py` / `icons.py` | 配色与控件工厂、可点击块与表格行、SVG 路径矢量图标 |
-| `tests.py` | 离线回归测试：`python tests.py` |
+```
+main.py                 入口：单实例（本地套接字唤起已有窗口）、应用初始化
+启动一眼.bat            从源码启动（pythonw main.py，无控制台）
+Peek.spec               PyInstaller 打包配置（图标取 assets/icon.ico）
+assets/icon.ico         应用图标
+tests.py                离线回归测试：python tests.py
+app/
+  controller.py         控制器：状态、轮询调度、提醒、设置面板、窗口显隐
+  tray.py               系统托盘图标与右键菜单
+  shortcuts.py          全局热键注册与窗口内快捷键
+  startup.py            开机自启（注册表 Run 项）
+  core/                 纯逻辑（不依赖 Qt / 网络）
+    models.py           数值、证券代码、费用、持仓、行情与盈亏模型
+    market.py           交易时段、节假日表、状态文案、轮询节奏
+    alerts.py           到价提醒规则
+  data/                 数据读写
+    quotes.py           腾讯行情抓取与严格校验
+    store.py            配置读写（含旧版迁移）、备份导入导出
+  ui/                   界面
+    theme.py            配色、字体与控件工厂
+    widgets.py          可点击块、表格行、滚动列表等小控件
+    icons.py            SVG 路径矢量图标
+    card.py             浮窗主卡片：窗口壳、页面切换、拖动/点击交互
+    watch_view.py       Watch 页渲染：完整/单行/迷你布局与自选列表
+    pages.py            卡片内页面：搜索/欢迎、持仓、买入表单、费率表单
+    options_panel.py    设置面板：外观 / 到价提醒 / 通用三页
+```
 
 ## 自测
 
-- 离线逻辑：`python tests.py`（代码识别、费用、T+1、盘口撮合、Evaluate、提醒单次触发、备份往返、配置迁移与校验、异常行情拒绝）
+- 离线逻辑：`python tests.py`（代码识别含北交所、费用、T+1、盘口撮合、Evaluate、提醒单次触发、交易日历 2026/2027、轮询节奏、备份往返、配置迁移与校验、异常行情拒绝）
 - 界面交互（开发时使用，脚本未随包附带）：覆盖 14 组流程——首次启动欢迎页、搜索校验与预览、添加/切换自选、持仓空页、新增/编辑买入、错误校验、费率页、盈亏/展开/眼睛开关、布局/背景/缩放/不透明度、设置面板三页与校验、低调模式单击/双击/Esc、右键设置与快捷键、托盘菜单与 WM_HOTKEY 消息、持久化
 
 ## 依赖
 
 - Windows 10/11 x64；源码运行需 Python 3.11+ 与 `PySide6-Essentials`
-- 打包：`python -m PyInstaller --noconfirm --clean --onefile --windowed --name Peek --icon icon.ico main.py`
+- 打包：`python -m PyInstaller --noconfirm --clean Peek.spec`（图标为 `assets/icon.ico`）
 
 ## 已知取舍
 
 - 行情仅用腾讯 `qt.gtimg.cn` 单一数据源（现价/昨收/开高低/涨跌停/五档买盘/时间在一次返回内齐全）；接口异常时显示「连接异常」并自动重试
-- 节假日表仅 2026 年，其他年份按周末判断（与原版一致）
+- 节假日表覆盖 2026–2027 年（上交所休市安排），其他年份仅按周末判断；跨年时需在 `app/core/market.py` 补充
+- 北交所支持 43 / 83 / 87 / 920 开头个股；不支持北证指数等非个股代码
 - 盘中 5 秒级轮询可能漏掉短暂触价；行情与盈亏仅供参考，不会下单

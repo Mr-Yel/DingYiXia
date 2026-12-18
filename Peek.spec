@@ -1,9 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+
+icon_path = os.path.join(SPECPATH, 'assets', 'icon.ico')
 
 
 a = Analysis(
     ['main.py'],
-    pathex=[],
+    pathex=[SPECPATH],
     binaries=[],
     datas=[],
     hiddenimports=[],
@@ -35,5 +38,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['C:/Users/yel/AppData/Local/Temp/peek_icon.ico'],
+    icon=[icon_path],
 )

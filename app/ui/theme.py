@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient, QPainter
 from PySide6.QtWidgets import (
-    QAbstractButton, QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
@@ -215,15 +215,6 @@ def stretch_centered(inner: QWidget) -> QWidget:
     return w
 
 
-def right_aligned(inner: QWidget) -> QWidget:
-    w = QWidget()
-    lay = QHBoxLayout(w)
-    lay.setContentsMargins(0, 0, 0, 0)
-    lay.addStretch(1)
-    lay.addWidget(inner)
-    return w
-
-
 def btn_qss(font_px: float, primary: bool = False, plain: bool = False, dark: bool = False,
             radius: float = 7, pad: tuple[float, float] | None = None) -> str:
     pad_x, pad_y = pad if pad else ((3, 3) if plain else (11, 6))
@@ -293,7 +284,3 @@ def check(label: str, value: bool, on_change=None, px: float = 13) -> QCheckBox:
         c.toggled.connect(lambda v: on_change(bool(v)))
     return c
 
-
-def borderless(w: QWidget) -> QWidget:
-    w.setStyleSheet("background: transparent;")
-    return w

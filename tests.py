@@ -2,15 +2,15 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
-import core
-import quotes
-import store
-from core import AlertRule, Fees, Position, Problem, Security, Settings, show
+import app.core as core
+from app.core import AlertRule, Fees, Position, Problem, Security, Settings, raw, show
+from app.data import quotes, store
 
 TENCENT_SAMPLE = (
     'v_sh600519="1~XD贵州茅~600519~1516.44~1486.40~1490.00~33470~18639~14831~0.00~0~0.00~0~0.00~0~0.00~0~0.00~0~'
@@ -51,6 +51,10 @@ def test_security():
     assert f == Security("588260", "SH", True) and f.digits == 3 and f.unit == "份"
     assert Security.parse("159915") == Security("159915", "SZ", True)
     assert Security.parse("920001") == Security("920001", "BJ", False)
+    for bj in ("430047", "830799", "870199", "920001"):
+        assert Security.parse(bj).exchange == "BJ", bj
+        assert Security.parse("bj" + bj).id == bj + ".BJ", bj
+    assert Security.parse("899050") is None  # 北证指数，非个股
     for bad in ("700000", "60051", "abc600519", "", "6005191", "123456"):
         assert Security.parse(bad) is None, bad
 
@@ -68,6 +72,8 @@ def test_numbers():
     assert show(Decimal("1.5"), 2, signed=True) == "+1.50"
     assert show(Decimal("0"), 2, signed=True) == "0.00"
     assert show(Decimal("10.005"), 2) == "10.01"
+    assert raw(Decimal("1.990")) == "1.99" and raw(Decimal("5.00")) == "5"
+    assert raw(None) == "" and raw(Decimal("0.00")) == "0"
 
 
 def test_fees():
@@ -300,7 +306,36 @@ def test_backup_roundtrip():
         assert bad["look"] == store.default_look()
 
 
+def test_trading_calendar():
+    # 2026 已收录
+    assert core.trading_date(datetime(2026, 10, 1)) is False
+    assert core.trading_date(datetime(2026, 12, 14)) is True
+    # 2027 已收录：元旦 / 春节 / 清明 / 劳动节 / 端午 / 中秋 / 国庆
+    for closed in ((1, 1), (2, 5), (2, 8), (2, 12), (4, 5), (5, 3), (5, 5),
+                   (6, 9), (9, 15), (10, 1), (10, 7)):
+        assert core.trading_date(datetime(2027, *closed)) is False, closed
+    for opened in ((1, 4), (2, 15), (4, 6), (5, 6), (6, 10), (9, 16), (10, 8)):
+        assert core.trading_date(datetime(2027, *opened)) is True, opened
+    # 未收录年份退化为仅周末判断
+    assert core.trading_date(datetime(2030, 1, 1)) is True
+    assert core.trading_date(datetime(2030, 1, 5)) is False
+
+
+def test_next_due():
+    assert core.next_due(datetime(2026, 12, 14, 10, 30, 0), True) == datetime(2026, 12, 14, 10, 30, 5)
+    assert core.next_due(datetime(2026, 12, 14, 9, 29, 57), True) == datetime(2026, 12, 14, 9, 30, 0)
+    assert core.next_due(datetime(2026, 12, 14, 15, 0, 30), True) == datetime(2026, 12, 14, 15, 0, 45)
+    assert core.next_due(datetime(2026, 12, 14, 15, 30, 0), True) == datetime(2026, 12, 14, 15, 35, 0)
+    assert core.next_due(datetime(2026, 12, 14, 15, 30, 0), False) == datetime(2026, 12, 14, 15, 30, 30)
+    # 收盘前仍按 5 秒节奏轮询
+    assert core.next_due(datetime(2026, 12, 14, 14, 59, 55), False) == datetime(2026, 12, 14, 15, 0, 0)
+    # 轮询窗口跨过开盘节点时对齐 9:30
+    assert core.next_due(datetime(2026, 12, 14, 9, 29, 50), False) == datetime(2026, 12, 14, 9, 30, 0)
+
+
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
             fn()

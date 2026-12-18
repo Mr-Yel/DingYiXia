@@ -7,7 +7,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from core import Security, Settings
+from app.core import Security, Settings
 
 MAX_BACKUP = 8 * 1024 * 1024
 LAYOUTS = ("full", "line", "mini")
@@ -74,7 +74,7 @@ def default_prefs() -> dict:
     }
 
 
-def _settings_from_json(raw: object) -> Settings:
+def settings_from_json(raw: object) -> Settings:
     if not isinstance(raw, dict):
         raise ValueError("持仓记录格式有误。")
     entries, rate, minimum = raw.get("entries"), raw.get("rate"), raw.get("minimum")
@@ -101,7 +101,7 @@ def _validate_holdings(items: object, now: datetime) -> dict[str, Settings]:
         s = Security.parse(key)
         if s is None or s.id != key:
             raise ValueError(f"持仓记录含无效代码：{key}")
-        settings = _settings_from_json(raw)
+        settings = settings_from_json(raw)
         settings.parse(now, s)
         result[key] = settings
     return result
@@ -210,7 +210,7 @@ def save_prefs(path: Path, prefs: dict) -> None:
 def export_backup(prefs: dict, path: Path) -> int:
     holdings: dict[str, dict] = {}
     for key, raw in prefs.get("holdings", {}).items():
-        s = _settings_from_json(raw)
+        s = settings_from_json(raw)
         if s.entries.strip() or s.rate or s.minimum or s.same_day is not None:
             holdings[key] = settings_to_json(s)
     if not holdings:
