@@ -22,7 +22,7 @@ class TickerCard(WatchViewMixin, PageMixin, QWidget):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint)
         self.app = app
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle("一眼 · Peek")
+        self.setWindowTitle("盯一下")
         self.page = "watch"
         self.inspecting = False
         self.expanded = False

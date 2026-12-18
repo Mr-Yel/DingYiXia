@@ -44,7 +44,7 @@ class OptionsPanel(QWidget):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint)
         self.app = app
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle("一眼设置")
+        self.setWindowTitle("盯一下设置")
         self.tab = 0
         self.update_rule = None
         self.alert_target: str | None = None
@@ -314,10 +314,10 @@ class OptionsPanel(QWidget):
         app = self.app
         info = note("", PAPER_W)
         try:
-            startup = check("登录 Windows 时打开一眼", app.login_enabled())
+            startup = check("登录 Windows 时打开盯一下", app.login_enabled())
             startup.setEnabled(True)
         except Exception:  # noqa: BLE001
-            startup = check("登录 Windows 时打开一眼", False)
+            startup = check("登录 Windows 时打开盯一下", False)
             startup.setEnabled(False)
             info.setText("无法访问当前用户的启动项。")
 
@@ -355,9 +355,9 @@ class OptionsPanel(QWidget):
             app.modal = True
             try:
                 set_note(outcome, "", MUTED)
-                file_filter = "一眼持仓备份 (*.json)"
+                file_filter = "盯一下持仓备份 (*.json)"
                 if export:
-                    default = str(Path.home() / f"一眼-持仓-{now_cn():%Y%m%d}.json")
+                    default = str(Path.home() / f"盯一下-持仓-{now_cn():%Y%m%d}.json")
                     path, _ = QFileDialog.getSaveFileName(self, "导出备份", default, file_filter)
                     if not path:
                         return
@@ -398,9 +398,9 @@ class OptionsPanel(QWidget):
             row(10, button("导出备份…", lambda: backup(True)),
                 button("导入备份…", lambda: backup(False))),
             outcome,
-            note("与 Mac 版共用 JSON 备份格式。备份包含买入记录和费率，未加密，请妥善保管。", PAPER_W),
+            note("与原版 Peek 共用 JSON 备份格式。备份包含买入记录和费率，未加密，请妥善保管。", PAPER_W),
             Divider(),
-            lbl("一眼 · 自选 1.0.0", 14, INK, True),
+            lbl("盯一下 1.0.0", 14, INK, True),
             note("持仓保存在本机。查询时向行情服务发送代码，报价可能延迟。净盈亏按可卖持仓估算，实际费用以交割单为准。", PAPER_W),
         )
         content.setFixedWidth(PAPER_W)

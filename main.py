@@ -1,4 +1,4 @@
-"""一眼 · 自选 — 入口。运行：python main.py 或 pythonw main.py"""
+"""盯一下 — 入口。运行：python main.py 或 pythonw main.py"""
 from __future__ import annotations
 
 import sys
@@ -7,14 +7,14 @@ from PySide6.QtGui import QFont
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-SERVER_NAME = "Peek.YiYan.Python.Instance"
+SERVER_NAME = "DingYiXia.Instance"
 
 
 def main() -> int:
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
-    app.setApplicationName("一眼")
+    app.setApplicationName("盯一下")
     f = QFont()
     f.setFamilies(["Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei"])
     f.setPixelSize(13)
@@ -32,12 +32,12 @@ def main() -> int:
     server = QLocalServer()
     server.listen(SERVER_NAME)
 
-    from app.controller import PeekApp
+    from app.controller import DingApp
     try:
-        controller = PeekApp(app)
+        controller = DingApp(app)
     except ValueError as exc:
         from store import settings_path
-        QMessageBox.warning(None, "一眼", f"读取本地设置失败，已保留原文件。\n{settings_path()}\n{exc}")
+        QMessageBox.warning(None, "盯一下", f"读取本地设置失败，已保留原文件。\n{settings_path()}\n{exc}")
         return 1
 
     def on_connection() -> None:

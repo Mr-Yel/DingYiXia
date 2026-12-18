@@ -36,7 +36,7 @@ class HotkeyFilter(QAbstractNativeEventFilter):
 
 
 class ShortcutMixin:
-    """快捷键相关方法（由 PeekApp 混入）。"""
+    """快捷键相关方法（由 DingApp 混入）。"""
 
     def handle_shortcut(self, event, source) -> bool:
         if self.modal:

@@ -9,7 +9,7 @@ from app.ui import icons
 
 
 class TrayMixin:
-    """托盘相关方法（由 PeekApp 混入）。"""
+    """托盘相关方法（由 DingApp 混入）。"""
 
     def _tray_icon(self, unread: bool) -> QIcon:
         pm = icons.app_pixmap(64)
@@ -26,7 +26,7 @@ class TrayMixin:
 
     def _build_tray(self) -> None:
         self.tray = QSystemTrayIcon(self._tray_icon(bool(self.prefs["unread"])), self)
-        self.tray.setToolTip("一眼 · 单击显示或隐藏，右键打开菜单")
+        self.tray.setToolTip("盯一下 · 单击显示或隐藏，右键打开菜单")
         self._menu = QMenu()
         self._menu.aboutToShow.connect(self._rebuild_menu)
         self.tray.setContextMenu(self._menu)
@@ -51,7 +51,7 @@ class TrayMixin:
             menu.addAction("切换股票代码…", self.card.go_search)
             menu.addAction("管理持仓…", self.card.show_holdings)
             menu.addSeparator()
-        menu.addAction("退出一眼", self.quit)
+        menu.addAction("退出盯一下", self.quit)
 
     def _tray_activated(self, reason) -> None:
         if reason == QSystemTrayIcon.Trigger:
@@ -60,5 +60,5 @@ class TrayMixin:
     def update_tray(self) -> None:
         unread = bool(self.prefs.get("unread"))
         self.tray.setIcon(self._tray_icon(unread))
-        self.tray.setToolTip("一眼 · 有到价提醒，右键查看" if unread
-                             else "一眼 · 单击显示或隐藏，右键打开菜单")
+        self.tray.setToolTip("盯一下 · 有到价提醒，右键查看" if unread
+                             else "盯一下 · 单击显示或隐藏，右键打开菜单")

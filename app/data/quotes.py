@@ -89,7 +89,7 @@ def parse_tencent(text: str, s: Security) -> Quote:
 def fetch_quote(s: Security, timeout: float = 4.0) -> Quote:
     url = "https://qt.gtimg.cn/q=" + s.symbol
     req = urllib.request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (Peek-Python)",
+        "User-Agent": "Mozilla/5.0 (DingYiXia)",
         "Cache-Control": "no-cache",
     })
     try:

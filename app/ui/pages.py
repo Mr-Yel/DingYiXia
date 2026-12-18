@@ -71,8 +71,8 @@ class PageMixin:
             icon = QLabel()
             icon.setPixmap(icons.app_pixmap(42))
             icon.setFixedSize(42, 42)
-            title = row(9, icon, lbl("欢迎使用一眼", 18, INK, True))
-            right = icons.IconButton(icons.CLOSE, "退出一眼", app.quit, INK)
+            title = row(9, icon, lbl("欢迎使用盯一下", 18, INK, True))
+            right = icons.IconButton(icons.CLOSE, "退出盯一下", app.quit, INK)
         else:
             title = lbl("切换股票代码", 17, INK, True)
             right = button("取消", self.go_watch, plain=True)
@@ -361,7 +361,7 @@ class PageMixin:
                 if delete:
                     if index is None:
                         return
-                    if QMessageBox.question(self, "一眼", "从持仓中移除这笔记录？",
+                    if QMessageBox.question(self, "盯一下", "从持仓中移除这笔记录？",
                                             QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
                         return
                     updated = settings.changing(lots, index, None)

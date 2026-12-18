@@ -43,16 +43,45 @@ def normalize_look(look: dict) -> dict:
     }
 
 
+APP_DIR_NAME = "DingYiXia"
+LEGACY_DIR_NAME = "PeekPy"
+HOME_ENV = "DINGYIXIA_HOME"
+
+
+def _local_app_data() -> Path:
+    local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    return Path(local)
+
+
 def data_dir() -> Path:
-    override = os.environ.get("PEEKPY_HOME")
+    override = os.environ.get(HOME_ENV)
     if override:
         return Path(override)
-    local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    return Path(local) / "PeekPy"
+    return _local_app_data() / APP_DIR_NAME
 
 
 def settings_path() -> Path:
     return data_dir() / "settings.json"
+
+
+def legacy_settings_path() -> Path | None:
+    """旧版（PeekPy 目录）配置文件路径；设置了 DINGYIXIA_HOME 时不参与迁移。"""
+    if os.environ.get(HOME_ENV):
+        return None
+    return _local_app_data() / LEGACY_DIR_NAME / "settings.json"
+
+
+def migrate_legacy_settings(path: Path) -> bool:
+    """新配置不存在而旧版配置存在时复制一份过去（旧文件保留不删）。"""
+    legacy = legacy_settings_path()
+    if path.exists() or legacy is None or not legacy.exists():
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.write_bytes(legacy.read_bytes())
+    except OSError:
+        return False
+    return True
 
 
 def default_prefs() -> dict:

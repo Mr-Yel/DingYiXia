@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 from datetime import datetime
@@ -304,6 +305,37 @@ def test_backup_roundtrip():
                                                  "opacity": 100, "white": False}}), encoding="utf-8")
         bad = store.load_prefs(bad_path, datetime(2026, 12, 14))
         assert bad["look"] == store.default_look()
+
+
+def test_legacy_migration():
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        old_home = os.environ.get("LOCALAPPDATA")
+        old_env = os.environ.get(store.HOME_ENV)
+        os.environ["LOCALAPPDATA"] = str(tmp_path)
+        os.environ.pop(store.HOME_ENV, None)
+        try:
+            legacy = tmp_path / "PeekPy" / "settings.json"
+            legacy.parent.mkdir(parents=True)
+            legacy.write_text('{"watch": ["600519.SH"]}', encoding="utf-8")
+            target = store.settings_path()
+            assert target == tmp_path / "DingYiXia" / "settings.json"
+            assert store.migrate_legacy_settings(target) is True
+            assert target.read_text(encoding="utf-8") == legacy.read_text(encoding="utf-8")
+            assert legacy.exists()  # 旧文件保留
+            assert store.migrate_legacy_settings(target) is False  # 已存在不覆盖
+            os.environ[store.HOME_ENV] = str(tmp_path / "custom")
+            assert store.settings_path() == tmp_path / "custom" / "settings.json"
+            assert store.legacy_settings_path() is None
+        finally:
+            if old_home is None:
+                os.environ.pop("LOCALAPPDATA", None)
+            else:
+                os.environ["LOCALAPPDATA"] = old_home
+            if old_env is None:
+                os.environ.pop(store.HOME_ENV, None)
+            else:
+                os.environ[store.HOME_ENV] = old_env
 
 
 def test_trading_calendar():

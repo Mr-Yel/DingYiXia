@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 STARTUP_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-STARTUP_NAME = "Peek.YiYan.Python"
+STARTUP_NAME = "DingYiXia"
 
 
 def startup_command() -> str:
@@ -20,7 +20,7 @@ def startup_command() -> str:
 
 
 class StartupMixin:
-    """开机自启方法（由 PeekApp 混入）。"""
+    """开机自启方法（由 DingApp 混入）。"""
 
     def login_enabled(self) -> bool:
         import winreg

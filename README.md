@@ -1,15 +1,15 @@
-# 一眼 · 自选（Peek-Python）
+# 盯一下（DingYiXia）
 
-参考 `lssserenade-lab/Peek` 用 Python + PySide6 重写的 Windows 桌面盯盘浮窗。
-界面按原版 Windows 版（WPF）逐项还原：同一套配色、字体层级、矢量图标、卡片内翻页和右侧设置面板；
+Windows 桌面盯盘浮窗，由 `lssserenade-lab/Peek`（原版「一眼」）的 Python + PySide6 改写版改造而来。
+界面沿用原版设计：同一套配色、字体层级、矢量图标、卡片内翻页和右侧设置面板；
 在此基础上支持**多只自选同时盯盘**，到价提醒按代码各自生效。
 
 ## 运行
 
-- 直接运行 exe：`dist\Peek.exe`（单文件，已打包，无需 Python）
-- 或从源码运行：双击 `启动一眼.bat`（`pythonw main.py`，无控制台窗口）
+- 直接运行 exe：`dist\DingYiXia.exe`（单文件，已打包，无需 Python）
+- 或从源码运行：双击 `启动盯一下.bat`（`pythonw main.py`，无控制台窗口）
 - 再次启动会自动唤起已运行的浮窗并退出，不会弹“已在运行”对话框
-- 退出：托盘图标右键 → 退出一眼；或浮窗内 Ctrl+Q
+- 退出：托盘图标右键 → 退出盯一下；或浮窗内 Ctrl+Q
 
 ## 界面与操作（与原版一致）
 
@@ -33,7 +33,7 @@
 
 **卡片内页面**
 
-- 切换股票代码：输入 6 位代码（也接受 `sh600519` / `600519.SH`），实时预览名称与现价后「切换」；无自选时首次启动为「欢迎使用一眼」页
+- 切换股票代码：输入 6 位代码（也接受 `sh600519` / `600519.SH`），实时预览名称与现价后「切换」；无自选时首次启动为「欢迎使用盯一下」页
 - 持仓：当前标的持仓汇总（份额/含费成本价/总市值）、买入记录列表（点击行编辑）、「＋ 新增买入」、手续费/交易设置
 - 新增/编辑买入：买入日期、成交价、数量、成交金额实时计算、实扣买入费（选填自动估算），可移除记录
 - 手续费：每笔估算或最低（默认 5 元）、每万元佣金（选填）、ETF 可开 T+0；股票自动估算过户费 0.01‰ 与卖出印花税 0.5‰
@@ -42,7 +42,7 @@
 
 - 浮窗外观：布局、背景、使用浅色文字、大小、不透明度、恢复默认、低调模式
 - 到价提醒：为当前代码设置上限/下限（只填一项也可），触发一次即清空并发系统通知 + 托盘红点，显示最近触发记录
-- 通用：登录 Windows 时启动、全局快捷键 `Ctrl + Alt + G` 开关、本机持仓备份导出/导入（JSON 与原版「一眼」互通）
+- 通用：登录 Windows 时启动、全局快捷键 `Ctrl + Alt + G` 开关、本机持仓备份导出/导入（JSON 与原版「一眼 / Peek」互通）
 
 **快捷键**：Ctrl+Q 退出 · Ctrl+W 隐藏/关闭面板 · Ctrl+, 设置 · Ctrl+=/- 缩放 · Esc 返回上一页
 
@@ -58,15 +58,16 @@
 
 ## 数据存储
 
-- `%LOCALAPPDATA%\PeekPy\settings.json`（原子写入：先写临时文件再替换）
+- `%LOCALAPPDATA%\DingYiXia\settings.json`（原子写入：先写临时文件再替换；可用环境变量 `DINGYIXIA_HOME` 覆盖目录）
+- 首次启动若新目录没有配置而旧版 `%LOCALAPPDATA%\PeekPy\settings.json` 存在，会自动复制一份过去（旧文件保留不删）
 - 备份为明文 JSON（`{format:1, holdings:{...}}`），与原版互通，请勿分享
 
 ## 项目结构
 
 ```
 main.py                 入口：单实例（本地套接字唤起已有窗口）、应用初始化
-启动一眼.bat            从源码启动（pythonw main.py，无控制台）
-Peek.spec               PyInstaller 打包配置（图标取 assets/icon.ico）
+启动盯一下.bat            从源码启动（pythonw main.py，无控制台）
+DingYiXia.spec          PyInstaller 打包配置（图标取 assets/icon.ico）
 assets/icon.ico         应用图标
 tests.py                离线回归测试：python tests.py
 app/
@@ -99,7 +100,7 @@ app/
 ## 依赖
 
 - Windows 10/11 x64；源码运行需 Python 3.11+ 与 `PySide6-Essentials`
-- 打包：`python -m PyInstaller --noconfirm --clean Peek.spec`（图标为 `assets/icon.ico`）
+- 打包：`python -m PyInstaller --noconfirm --clean DingYiXia.spec`（图标为 `assets/icon.ico`）
 
 ## 已知取舍
 

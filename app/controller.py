@@ -21,13 +21,14 @@ from app.ui.card import TickerCard
 from app.ui.options_panel import OptionsPanel
 
 
-class PeekApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
+class DingApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
     polled = Signal(object)
 
     def __init__(self, qapp):
         super().__init__()
         self.qapp = qapp
         self.path = store.settings_path()
+        store.migrate_legacy_settings(self.path)
         self.prefs = store.load_prefs(self.path, now_cn())
         self.quotes: dict[str, object] = {}
         self.errors: dict[str, bool] = {}
@@ -122,7 +123,7 @@ class PeekApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
             store.save_prefs(self.path, self.prefs)
             return True
         except OSError as exc:
-            QMessageBox.warning(self.card, "一眼", "无法保存设置，本次修改未写入。\n" + str(exc))
+            QMessageBox.warning(self.card, "盯一下", "无法保存设置，本次修改未写入。\n" + str(exc))
             return False
 
     # ---------- 外观 ----------
@@ -284,7 +285,7 @@ class PeekApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
         self.update_tray()
         if self.options is not None and self.options.isVisible() and self.options.update_rule:
             self.options.update_rule()
-        self.tray.showMessage("一眼", "已达到设定价位，请在系统托盘查看。",
+        self.tray.showMessage("盯一下", "已达到设定价位，请在系统托盘查看。",
                               QSystemTrayIcon.Information, 5000)
         return True
 
