@@ -1,4 +1,5 @@
 # 盯一下（DingYiXia）
+[![Download](https://img.shields.io/badge/Download-v1.0.0-blue)](https://github.com/Mr-Yel/DingYiXia/releases/latest)
 
 > **来源声明**：本项目（盯一下 / DingYiXia）基于 [lssserenade-lab/Peek](https://github.com/lssserenade-lab/Peek)（原版「一眼 / Peek」）的 Python + PySide6 改写版改造而来，界面配色、字体层级、矢量图标、卡片内翻页和右侧设置面板沿用原版设计；在此基础上扩展了多只自选同时盯盘、按代码独立的到价提醒、中金所股指期货（IF/IH/IC/IM）行情与提醒等能力，并更名为「盯一下 / DingYiXia」。
 >
