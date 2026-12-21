@@ -205,6 +205,72 @@ def test_tencent_parser():
             pass
 
 
+SINA_FUTURES_SAMPLE = (
+    'var hq_str_nf_IF2703="3921.000,3947.200,3912.200,3934.400,20368,80084039.400,'
+    '140692.000,0.000,0.000,4289.400,3509.800,0.000,0.000,3913.200,3899.600,145979.000,'
+    '3934.200,2,0.000,0,0.000,0,0.000,0,0.000,0,3934.600,1,0.000,0,0.000,0,0.000,0,'
+    '0.000,0,2026-12-21,10:13:37,400,1,,,,,,,,,3931.856,沪深300指数期货2703";'
+)
+
+
+def test_futures_index():
+    s = Security.parse("IF2703")
+    assert s == Security("IF2703", "CFFEX", False, True)
+    assert s.id == "IF2703.CFFEX" and s.symbol == "nf_IF2703"
+    assert s.digits == 1 and s.unit == "手"
+    assert Security.parse("if2703") == s
+    assert Security.parse("IF2703.CFFEX") == s
+    assert Security.parse("nf_IF2703") == s
+    for kind in ("IH", "IC", "IM"):
+        assert Security.parse(kind + "2703").future
+    for bad in ("IF270", "IF2713", "IF27030", "IF0000", "ZZ2703", "IF2703.SH", "TS2703"):
+        assert Security.parse(bad) is None, bad
+
+    q = quotes.parse_sina_futures(SINA_FUTURES_SAMPLE, s)
+    assert q.name == "沪深300指数期货2703"
+    assert q.last == Decimal("3934.400")
+    assert q.prev_close == Decimal("3899.600")  # 昨结算
+    assert q.open == Decimal("3921.000") and q.high == Decimal("3947.200")
+    assert q.low == Decimal("3912.200")
+    assert q.upper == Decimal("4289.400") and q.lower == Decimal("3509.800")
+    assert q.time == datetime(2026, 12, 21, 10, 13, 37)
+    assert q.source == "新浪期货" and q.bids == ()
+    live = datetime(2026, 12, 21, 10, 13, 42)
+    assert q.usable(live) and quotes.usable(q, None, live)
+
+    rule = AlertRule.parse("3934.0", "3900.0", s)
+    assert rule.check(q, s, live) == "达到上限 3,934.0"
+    try:
+        AlertRule.parse("3935.05", "", s)
+        raise AssertionError("期货价格最多 1 位小数")
+    except Problem:
+        pass
+
+    for bad in (
+        SINA_FUTURES_SAMPLE.replace("var hq_str_nf_IF2703=", "var hq_str_nf_IF2704="),
+        SINA_FUTURES_SAMPLE.replace("3934.400", "9999.000", 1),  # 超出高低区间
+        SINA_FUTURES_SAMPLE.replace("2026-12-21", "2026-13-21"),
+        'var hq_str_nf_IF2703="";',
+    ):
+        try:
+            quotes.parse_sina_futures(bad, s)
+            raise AssertionError("应当拒绝异常期货响应")
+        except quotes.QuoteError:
+            pass
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "settings.json"
+        prefs = store.default_prefs()
+        prefs["watch"] = [s.id]
+        prefs["current"] = s.id
+        prefs["names"] = {s.id: q.name}
+        prefs["alerts"] = {s.id: {"high": "3935"}}
+        store.save_prefs(path, prefs)
+        loaded = store.load_prefs(path, datetime(2026, 12, 21, 10, 13, 42))
+        assert loaded["watch"] == [s.id] and loaded["current"] == s.id
+        assert loaded["alerts"] == {s.id: {"high": "3935"}}
+
+
 def test_usable_and_alerts():
     s = Security.parse("588260")
     q = quotes.parse_tencent(_quote_for_test(), s)
@@ -270,6 +336,7 @@ def test_backup_roundtrip():
         prefs["current"] = "600519.SH"
         prefs["names"] = {"600519.SH": "贵州茅台"}
         prefs["alerts"] = {"600519.SH": {"high": "1600"}}
+        prefs["alertMode"] = "flash"
         prefs["look"] = store.normalize_look({"layout": "line", "surface": "clear", "scale": 70,
                                               "opacity": 45, "white": True})
         prefs["previous"] = store.default_look()
@@ -281,6 +348,7 @@ def test_backup_roundtrip():
         assert loaded["watch"] == ["588260.SH", "600519.SH"]
         assert loaded["current"] == "600519.SH"
         assert loaded["alerts"]["600519.SH"]["high"] == "1600"
+        assert loaded["alertMode"] == "flash"
         assert loaded["look"]["layout"] == "line" and loaded["look"]["surface"] == "clear"
         assert loaded["look"]["scale"] == 70 and loaded["look"]["opacity"] == 45
         assert loaded["look"]["white"] is True
@@ -304,7 +372,7 @@ def test_backup_roundtrip():
         bad_path.write_text(json.dumps({"look": {"layout": "weird", "surface": "glass", "scale": 100,
                                                  "opacity": 100, "white": False}}), encoding="utf-8")
         bad = store.load_prefs(bad_path, datetime(2026, 12, 14))
-        assert bad["look"] == store.default_look()
+        assert bad["look"] == store.default_look() and bad["alertMode"] == "tray"
 
 
 def test_legacy_migration():

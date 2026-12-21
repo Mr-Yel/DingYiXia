@@ -17,6 +17,7 @@ from app.data import quotes, store
 from app.shortcuts import HotkeyFilter, ShortcutMixin
 from app.startup import StartupMixin
 from app.tray import TrayMixin
+from app.ui.alert_popup import AlertPopup
 from app.ui.card import TickerCard
 from app.ui.options_panel import OptionsPanel
 
@@ -38,6 +39,8 @@ class DingApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
         self.modal = False
         self.hotkey_registered = False
         self.options: OptionsPanel | None = None
+        self._alert_popup: AlertPopup | None = None
+        self._alert_queue: list[tuple[str, object, str]] = []
         self._last_status: tuple | None = None
         self.polled.connect(self._on_polled)
 
@@ -165,6 +168,49 @@ class DingApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
         self.save()
         self.card.draw()
 
+    def set_alert_mode(self, mode: str) -> None:
+        if mode not in store.ALERT_MODES or self.prefs.get("alertMode", "tray") == mode:
+            return
+        self.prefs["alertMode"] = mode
+        self.save()
+
+    def _enqueue_alert(self, ident: str, q, hit: str) -> None:
+        self._alert_queue.append((ident, q, hit))
+        self._show_next_alert()
+
+    def _show_next_alert(self) -> None:
+        if self._alert_popup is not None or not self._alert_queue:
+            return
+        ident, q, hit = self._alert_queue.pop(0)
+        mode = self.prefs.get("alertMode", "tray")
+        if mode == "tray":
+            self.tray.showMessage("盯一下", f"{ident} · {hit}",
+                                  QSystemTrayIcon.Information, 5000)
+            if self._alert_queue:
+                QTimer.singleShot(0, self._show_next_alert)
+            return
+        popup = AlertPopup(ident, q.name, q.security, q, hit, flash=(mode == "flash"))
+        popup.acknowledged.connect(self._acknowledge_alert)
+        self._alert_popup = popup
+        popup.show()
+
+    def _acknowledge_alert(self) -> None:
+        popup = self._alert_popup
+        self._alert_popup = None
+        if popup is not None:
+            popup.close()
+            popup.deleteLater()
+        if self._alert_queue:
+            QTimer.singleShot(0, self._show_next_alert)
+
+    def close_alerts(self) -> None:
+        self._alert_queue.clear()
+        popup = self._alert_popup
+        self._alert_popup = None
+        if popup is not None:
+            popup.force_close()
+            popup.deleteLater()
+
     def zoom(self, step: int) -> None:
         if self.card.inspecting or self.card.page != "watch":
             return
@@ -206,13 +252,18 @@ class DingApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
         self.card.draw()
 
     def remove_watch(self, ident: str) -> None:
-        if ident in self.prefs["watch"]:
-            self.prefs["watch"].remove(ident)
+        if ident not in self.prefs["watch"]:
+            return
+        self.prefs["watch"].remove(ident)
         self._forget(ident)
         if self.prefs.get("current") == ident:
             self.prefs["current"] = self.prefs["watch"][0] if self.prefs["watch"] else None
+            if self.prefs["current"] is not None and self.prefs["current"] not in self.quotes:
+                self.next_due = now_cn()
         self.save()
         if self.options is not None and self.options.isVisible() and self.options.tab == 1:
+            if self.options.alert_target == ident:
+                self.options.alert_target = self.current
             self.options.draw()
         self.card.draw()
 
@@ -285,8 +336,11 @@ class DingApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
         self.update_tray()
         if self.options is not None and self.options.isVisible() and self.options.update_rule:
             self.options.update_rule()
-        self.tray.showMessage("盯一下", "已达到设定价位，请在系统托盘查看。",
-                              QSystemTrayIcon.Information, 5000)
+        if self.prefs.get("alertMode", "tray") == "tray":
+            self.tray.showMessage("盯一下", "已达到设定价位，请在系统托盘查看。",
+                                  QSystemTrayIcon.Information, 5000)
+        else:
+            self._enqueue_alert(ident, q, hit)
         return True
 
     # ---------- 轮询 ----------
@@ -444,6 +498,7 @@ class DingApp(TrayMixin, ShortcutMixin, StartupMixin, QObject):
 
     def quit(self) -> None:
         self.save_position(self.card)
+        self.close_alerts()
         self.close_options()
         self.enable_hotkey(False)
         self.tray.hide()

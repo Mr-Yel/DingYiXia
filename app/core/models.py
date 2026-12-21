@@ -43,11 +43,15 @@ def raw(value: Decimal | None) -> str:
     return text or "0"
 
 
+_FUTURE_RE = re.compile(r"^(IF|IH|IC|IM)\d{4}$")
+
+
 @dataclass(frozen=True)
 class Security:
     code: str
-    exchange: str  # SH / SZ / BJ
+    exchange: str  # SH / SZ / BJ / CFFEX
     fund: bool
+    future: bool = False
 
     @property
     def id(self) -> str:
@@ -55,14 +59,20 @@ class Security:
 
     @property
     def symbol(self) -> str:
+        if self.future:
+            return "nf_" + self.code
         return self.exchange.lower() + self.code
 
     @property
     def digits(self) -> int:
+        if self.future:
+            return 1
         return 3 if self.fund else 2
 
     @property
     def unit(self) -> str:
+        if self.future:
+            return "手"
         return "份" if self.fund else "股"
 
     @classmethod
@@ -70,6 +80,11 @@ class Security:
         if not isinstance(raw_text, str):
             return None
         s = raw_text.strip().upper()
+        fut = s.removeprefix("NF_")
+        if fut.endswith(".CFFEX"):
+            fut = fut[:-6]
+        if _FUTURE_RE.match(fut) and 1 <= int(fut[-2:]) <= 12:
+            return cls(fut, "CFFEX", False, True)
         code = "".join(ch for ch in s if ch.isascii() and ch.isdigit())
         if len(code) != 6:
             return None

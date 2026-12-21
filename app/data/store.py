@@ -12,6 +12,7 @@ from app.core import Security, Settings
 MAX_BACKUP = 8 * 1024 * 1024
 LAYOUTS = ("full", "line", "mini")
 SURFACES = ("glass", "light", "dark", "clear")
+ALERT_MODES = ("tray", "popup", "flash")
 
 
 def default_look() -> dict:
@@ -91,6 +92,7 @@ def default_prefs() -> dict:
         "names": {},
         "holdings": {},
         "alerts": {},
+        "alertMode": "tray",
         "look": default_look(),
         "previous": None,
         "showProfit": True,
@@ -216,6 +218,8 @@ def load_prefs(path: Path, now: datetime) -> dict:
         prefs["x"] = data.get("x") if isinstance(data.get("x"), int) else None
         prefs["y"] = data.get("y") if isinstance(data.get("y"), int) else None
 
+    mode = data.get("alertMode")
+    prefs["alertMode"] = mode if mode in ALERT_MODES else "tray"
     prefs["shortcut"] = bool(data.get("shortcut", True))
     prefs["unread"] = bool(data.get("unread", False))
     latest = data.get("latest", "")

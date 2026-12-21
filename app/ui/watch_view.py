@@ -91,12 +91,22 @@ class WatchViewMixin:
             children = [price]
             if line:
                 children.append(lbl("/", 13 * S, muted))
-                avg = pos.average()
-                children.append(lbl(show(avg, 3) if avg is not None else "—", 14 * S, muted))
-                if app.prefs["showReturn"]:
-                    pct = estimate.percent if estimate is not None else None
-                    gain = "—" if pct is None else show(pct, 2, signed=True) + "%"
-                    children.append(lbl("  " + gain, 13 * S, ink, True))
+                if s.future:
+                    prev = q.prev_close if (valid and q is not None) else None
+                    children.append(lbl(show(prev, s.digits) if prev is not None else "—",
+                                        14 * S, muted))
+                    if app.prefs["showReturn"]:
+                        pct = ((q.last - prev) * 100 / prev
+                               if (prev and valid and q is not None) else None)
+                        gain = "—" if pct is None else show(pct, 2, signed=True) + "%"
+                        children.append(lbl("  " + gain, 13 * S, ink, True))
+                else:
+                    avg = pos.average()
+                    children.append(lbl(show(avg, 3) if avg is not None else "—", 14 * S, muted))
+                    if app.prefs["showReturn"]:
+                        pct = estimate.percent if estimate is not None else None
+                        gain = "—" if pct is None else show(pct, 2, signed=True) + "%"
+                        children.append(lbl("  " + gain, 13 * S, ink, True))
             if status != "交易中":
                 children.append(lbl("◷" if valid else "!", 12 * S, muted))
             content = row_center(6 * S, *children)
@@ -136,14 +146,23 @@ class WatchViewMixin:
             row_children.append(r_price)
             if line:
                 row_children.append(lbl("/", 11 * S, muted))
-                avg_r = info["avg"]
-                avg_l = lbl(show(avg_r, 3) if avg_r is not None else "—", 12 * S, muted)
+                if rs.future:
+                    avg_r = rq.prev_close if (rvalid and rq is not None) else None
+                    avg_txt = show(avg_r, rs.digits) if avg_r is not None else "—"
+                else:
+                    avg_r = info["avg"]
+                    avg_txt = show(avg_r, 3) if avg_r is not None else "—"
+                avg_l = lbl(avg_txt, 12 * S, muted)
                 avg_l.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
                 avg_l.setFixedWidth(P(44))
                 row_children.append(avg_l)
                 if app.prefs["showReturn"]:
-                    est_r = info["estimate"]
-                    pct_r = est_r.percent if (est_r is not None and est_r.percent is not None) else None
+                    if rs.future:
+                        pct_r = info["pct"] if rvalid else None
+                    else:
+                        est_r = info["estimate"]
+                        pct_r = (est_r.percent
+                                 if (est_r is not None and est_r.percent is not None) else None)
                     gain_r = "—" if pct_r is None else show(pct_r, 2, signed=True) + "%"
                     gain_l = lbl(gain_r, 12 * S, ink, True)
                     gain_l.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -199,8 +218,9 @@ class WatchViewMixin:
         header_icons.append(icons.IconButton(
             icons.PIN, "取消置顶" if self.topmost else "窗口置顶",
             self.toggle_topmost, ink, fill=self.topmost, size=P(18)))
-        header_icons.append(icons.IconButton(icons.SLIDERS, "管理持仓",
-                                             self.show_holdings, ink, size=P(18)))
+        if not s.future:
+            header_icons.append(icons.IconButton(icons.SLIDERS, "管理持仓",
+                                                 self.show_holdings, ink, size=P(18)))
         header_icons.append(icons.IconButton(icons.CLOSE, "隐藏到系统托盘 (Ctrl+W)",
                                              app.hide_all, ink, size=P(18)))
         header = pair(name_btn, row(0, *header_icons))
@@ -212,17 +232,33 @@ class WatchViewMixin:
             return col(2 * S, lab, FitText(text, 16 * S, ink, True, align))
 
         avg = pos.average()
+        if s.future:
+            cost_metric = metric("昨结算", q.prev_close if q is not None else None,
+                                 s.digits, Qt.AlignRight)
+        else:
+            cost_metric = metric("含费成本", avg, 3, Qt.AlignRight)
         prices = columns(
             (-1, FitText(last if valid else "—", 43 * S, ink if valid else muted, True)),
-            (P(96), metric("含费成本", avg, 3, Qt.AlignRight)),
+            (P(96), cost_metric),
         )
 
-        eye = icons.IconButton(
+        eye = None if s.future else icons.IconButton(
             icons.CLOSED_EYE if app.prefs["showProfit"] else icons.EYE,
             "隐藏卖出净盈亏" if app.prefs["showProfit"] else "显示卖出净盈亏",
             app.toggle_show_profit, muted, size=P(18))
         has_lots = pos.shares > 0
-        if not has_lots:
+        if s.future:
+            if valid and q is not None and q.prev_close is not None and q.prev_close > 0:
+                diff = q.last - q.prev_close
+                pct = diff * 100 / q.prev_close
+                text = show(diff, s.digits, signed=True) + "   " + show(pct, 2, signed=True) + "%"
+                color = RED if diff > 0 else GREEN if diff < 0 else ink
+            else:
+                text, color = "—", ink
+            profit = columns((0, lbl("今日涨跌", 13 * S, muted)),
+                             (-1, FitText(text, 16 * S, color, True, Qt.AlignRight)))
+            profit.setToolTip("仅支持行情与到价提醒，涨跌按昨结算价计算")
+        elif not has_lots:
             if pos_error:
                 warn = lbl("持仓设置无法解析，已忽略；点击打开持仓页", 12 * S, RED, wrap=True)
                 warn.setFixedWidth(P(272))
@@ -353,11 +389,12 @@ class WatchViewMixin:
                 row_bg = QColor(255, 255, 255, 34) if dark else QColor(230, 241, 254)
             else:
                 row_bg = None
-            tip = "切换到 " + app.display_name(ident)
+            tip = "切换到 " + app.display_name(ident) + " · 右键可从自选移除"
             alert_txt = app.alert_text(ident)
             if alert_txt:
                 tip += "（到价提醒：" + alert_txt + "）"
             rows.append(tap(content, lambda i=ident: self.app.switch_symbol(i),
+                            right_click=lambda pos, i=ident: self._watch_menu(i, pos),
                             pad=(P(6), P(2), P(6), P(2)), radius=P(6), bg=row_bg,
                             tooltip=tip))
         area = scroll_rows(rows, max_height=P(168), row_height=P(28))

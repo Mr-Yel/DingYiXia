@@ -255,6 +255,29 @@ class OptionsPanel(QWidget):
             box.body().addWidget(area)
             children.append(box)
 
+        mode = app.prefs.get("alertMode", "tray")
+
+        def set_mode(value: str) -> None:
+            app.set_alert_mode(value)
+            self.draw()
+
+        def mode_btn(title: str, value: str) -> QAbstractButton:
+            b = button(title, lambda: set_mode(value), px=12, plain=True, pad=(0, 6))
+            if mode == value:
+                b.setStyleSheet(b.styleSheet().replace("background: transparent", "background: #0878EB")
+                                .replace(f"color: {INK}", "color: white"))
+            return b
+
+        modes = Box(TAB_BG, 10, pad=(3, 3, 3, 3))
+        modes.body().addWidget(columns((-1, mode_btn("托盘通知", "tray")),
+                                       (-1, mode_btn("居中弹窗", "popup")),
+                                       (-1, mode_btn("闪烁强提醒", "flash"))))
+        mode_hint = {
+            "tray": "现有方式：系统托盘通知 + 红点，不打断当前操作。",
+            "popup": "屏幕居中置顶弹窗，必须点「知道了」才关闭。",
+            "flash": "全屏红橙遮罩闪烁 + 居中弹窗，必须点「知道了」才关闭。",
+        }[mode]
+
         high = field(hint="达到上限（元）")
         low = field(hint="达到下限（元）")
         result = note("", PAPER_W)
@@ -294,6 +317,10 @@ class OptionsPanel(QWidget):
         low.returnPressed.connect(lambda: commit(False))
 
         children += [
+            lbl("提醒方式", 12, MUTED),
+            modes,
+            note(mode_hint, PAPER_W),
+            Divider(),
             pair(lbl(app.display_name(target), 15, INK, True), note(target, 150)),
             input_row("达到上限（元）", high),
             input_row("达到下限（元）", low),
@@ -301,7 +328,7 @@ class OptionsPanel(QWidget):
             pair(button("清空提醒", lambda: commit(True)), submit),
             result,
             Divider(),
-            note("通知可能受系统设置影响，未读时托盘图标显示红点。", PAPER_W),
+            note("三档提醒都会记录最近触发并点亮托盘红点；托盘通知可能受系统设置影响。", PAPER_W),
             lbl("最近触发", 13, INK, True),
             latest,
         ]

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
     QScrollArea, QSlider, QVBoxLayout, QWidget,
 )
 
-from app.core import now_cn
+from app.core import Security, now_cn
 from app.data.store import default_look
 from app.ui.pages import PageMixin
 from app.ui.watch_view import WatchViewMixin
@@ -63,6 +63,11 @@ class TickerCard(WatchViewMixin, PageMixin, QWidget):
         self.draw()
 
     def show_holdings(self) -> None:
+        ident = self.app.current
+        if ident is not None:
+            sec = Security.parse(ident)
+            if sec is not None and sec.future:
+                return
         self._stop_lookup()
         self.page = "holdings"
         self.inspecting = False
@@ -96,6 +101,10 @@ class TickerCard(WatchViewMixin, PageMixin, QWidget):
         if self.page == "watch" and self.app.current is None:
             self.page = "search"
             self.back = None
+        if self.page in ("holdings", "purchase", "fees") and self.app.current is not None:
+            sec = Security.parse(self.app.current)
+            if sec is not None and sec.future:
+                self.page = "watch"
         if self.page == "watch":
             self._update_value = None
             self.draw_watch()
@@ -231,7 +240,11 @@ class TickerCard(WatchViewMixin, PageMixin, QWidget):
             return False
         if et == QEvent.ContextMenu:
             if self.page == "watch":
-                self.app.open_options(0)
+                ident = self._ident_at(obj)
+                if ident and ident in self.app.watch and self._is_compact():
+                    self._watch_menu(ident, event.globalPos(), with_options=True)
+                else:
+                    self.app.open_options(0)
                 return True
         return False
 

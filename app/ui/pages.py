@@ -54,7 +54,7 @@ class PageMixin:
         self._stop_lookup()
         first = app.current is None
         body_w = 310
-        input_edit = field("", 17, 12, "六位股票或 ETF 代码", height=39)
+        input_edit = field("", 17, 12, "股票、ETF 或股指期货代码", height=39)
         result_box = Box(SOFT, 10, pad=(11, 11, 11, 11))
         result_box.setMinimumHeight(68)
         confirm = button("开始盯盘" if first else "切换", self._search_confirm, primary=True)
@@ -65,7 +65,7 @@ class PageMixin:
         }
         input_edit.textChanged.connect(lambda _t: self._search_text_changed())
         input_edit.returnPressed.connect(self._search_confirm)
-        self._search_show_note("支持沪深 A 股、ETF 和北交所 920 开头的股票")
+        self._search_show_note("支持沪深 A 股、ETF、北交所股票，以及 IF/IH/IC/IM 股指期货合约（如 IF2703）")
 
         if first:
             icon = QLabel()
@@ -79,26 +79,32 @@ class PageMixin:
         header = pair(title, right)
 
         recent = None
-        if not first:
-            ids = [i for i in app.watch if i != app.current]
-            if ids:
-                rows: list[QWidget] = []
-                for ident in ids:
-                    content = pair(lbl(app.display_name(ident), 13, INK),
-                                   lbl(f"{ident}  ↖", 12, MUTED))
-                    content.setFixedHeight(24)
-                    rows.append(tap(content, lambda i=ident: input_edit.setText(i[:6]),
-                                    right_click=lambda pos, i=ident: self._watch_menu(i, pos)))
-                head = lbl("最近查看", 12, MUTED)
-                if len(rows) > 6:
-                    recent = col(3, head, scroll_rows(rows, max_height=180, row_height=30))
-                else:
-                    recent = col(3, head, *rows)
+        if not first and app.watch:
+            ids = list(app.watch)
+            rows: list[QWidget] = []
+            for ident in ids:
+                sec = Security.parse(ident)
+                current = ident == app.current
+                mark = f"{ident} · 当前" if current else f"{ident}  ↖"
+                content = pair(lbl(app.display_name(ident), 13, INK), lbl(mark, 12, MUTED))
+                content.setFixedHeight(24)
+                pick = tap(content, lambda code=sec.code: input_edit.setText(code),
+                           right_click=lambda pos, i=ident: self._watch_menu(i, pos),
+                           tooltip="点击填入代码" + ("" if current else "并预览切换"))
+                remove = icons.IconButton(
+                    icons.CLOSE, "从自选移除（持仓记录保留）",
+                    lambda i=ident: self.app.remove_watch(i), MUTED, size=16)
+                rows.append(pair(pick, remove))
+            head = lbl(f"自选列表（{len(rows)}）", 12, MUTED)
+            if len(rows) > 6:
+                recent = col(3, head, scroll_rows(rows, max_height=180, row_height=30))
+            else:
+                recent = col(3, head, *rows)
 
         body = col(
             14,
             header,
-            note("输入你想看的股票或 ETF 代码，再核对名称。持仓可稍后添加，仅保存在这台电脑上。", body_w) if first else None,
+            note("输入股票、ETF 或股指期货代码，再核对名称。期货仅支持行情与提醒，数据仅保存在这台电脑上。", body_w) if first else None,
             col(5, lbl("证券代码", 12, MUTED), input_edit),
             result_box,
             recent,
@@ -110,9 +116,12 @@ class PageMixin:
         self._set_card(card, opacity=1.0)
         QTimer.singleShot(0, input_edit.setFocus)
 
-    def _watch_menu(self, ident: str, pos) -> None:
+    def _watch_menu(self, ident: str, pos, with_options: bool = False) -> None:
         menu = QMenu(self)
-        menu.addAction("从自选移除", lambda: self.app.remove_watch(ident))
+        menu.addAction("从自选移除（持仓记录保留）", lambda: self.app.remove_watch(ident))
+        if with_options:
+            menu.addSeparator()
+            menu.addAction("浮窗外观…", lambda: self.app.open_options(0))
         menu.exec(pos)
 
     def _search_set_content(self, widget: QWidget) -> None:
@@ -168,9 +177,9 @@ class PageMixin:
             if target is not None:
                 msg = "正在查看 " + self.app.display_name(self.app.current)
             elif not text.strip():
-                msg = "支持沪深 A 股、ETF 和北交所 920 开头的股票"
+                msg = "支持股票、ETF 及 IF/IH/IC/IM 股指期货合约"
             elif len(text.strip()) < 6:
-                msg = "请输入完整的 6 位代码"
+                msg = "请输入完整代码（股票 6 位，期货如 IF2703）"
             else:
                 msg = "请核对代码和交易所，暂不支持该格式"
             self._search_show_note(msg)
